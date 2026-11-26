@@ -24,7 +24,7 @@ Siden er ren HTML og CSS med lidt JavaScript og kører direkte på GitHub Pages:
 | Byg din egen app med AI (fælles vibecoding-vejledning) | Færdig: startprompt med felter, kopiknap, link til CIU's vibecoding-guide |
 | Planlæg et undervisningsforløb (Regnbueskema GF2) | Færdig: kort intro, Prøv Regnbueskemaet, valg mellem at bruge og bygge selv |
 | Følg elevernes progression (Holdtjek GF2 Tømrer) | Færdig efter samme princip |
-| Reflektér over lærepladsvalg (VirksomhedsMatch) | Færdig efter samme princip |
+| Reflektér over lærepladsvalg (VirksomhedsMatch) | Færdig efter samme princip; ligger under Undervisning |
 | Styr tiden ved elevoplæg (Taletimer GF2 Tømrer) | Færdig efter samme princip |
 | Lav en faglig podcast | Færdig: to episoder med afspiller (MP3 i `assets/podcast/`, ingen login) og vejledning i Gemini Notebook med fokus-prompt |
 | AI i undervisningen | Færdig: vejledning + interaktivt modul om AI’s historie i `vejledning/ai-i-undervisningen/ai-historie/` (30 min + 15 min fordybelse, quiz, exitopgave, kildeliste med dato for faktatjek) |
