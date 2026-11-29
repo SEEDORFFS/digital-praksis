@@ -664,7 +664,7 @@ function cellHTML(s,it){
 function renderGrid(){
   const h=H(); const wrap=$("#gridwrap");
   if(!h.students.length){
-    wrap.innerHTML=`<div class="empty"><h3>Ingen elever endnu</h3><p>Kopiér navnelisten fra fx Lectio eller et regneark og sæt den ind.</p><p><button class="btn primary" data-act="students">+ Sæt elevnavne ind</button></p>${h.groups.length?"":`<p style="margin-top:16px">Holdet har heller ingen punkter. <button class="btn small" data-act="addGroup">+ Ny gruppe</button></p>`}</div>`;
+    wrap.innerHTML=`<div class="empty"><h3>Ingen elever endnu</h3><p>Kopiér navnelisten fra fx Studica eller et regneark og sæt den ind.</p><p><button class="btn primary" data-act="students">+ Sæt elevnavne ind</button></p>${h.groups.length?"":`<p style="margin-top:16px">Holdet har heller ingen punkter. <button class="btn small" data-act="addGroup">+ Ny gruppe</button></p>`}</div>`;
     return;
   }
   const rows=sorted();
