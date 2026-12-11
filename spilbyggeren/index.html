@@ -54,7 +54,7 @@ aside p.hint{font-size:13px;color:var(--muted);margin:0 0 12px;line-height:1.4}
 .cell.imgonly .pic img{max-height:27mm}
 .cell.spaette{background:var(--soft)}
 .cell.spaette .pic img{max-height:21mm}
-.cell.spaette.imgonly .pic img{max-height:25mm}
+.cell.spaette.imgonly .pic img{max-height:21mm}
 .head{display:flex;justify-content:space-between;align-items:center;gap:1mm;min-height:4.2mm}
 .cat{font-size:6.8pt;font-weight:800;color:#fff;border-radius:2mm;padding:.5mm 1.6mm;line-height:1.1;white-space:nowrap;text-transform:uppercase;letter-spacing:.2px;cursor:default;border:0;font-family:inherit}
 .cat.none{background:none;color:#b9b2a9;border:.25mm dashed #c9c1b7;text-transform:none;font-weight:600;display:none}
@@ -253,6 +253,12 @@ const CATS=[
   {id:'soc',name:'Socialt',color:'#23894a'},{id:'hum',name:'Humor',color:'#d98a00'},
   {id:'frem',name:'Fremlæggelse',color:'#d0362c'},{id:'skit',name:'Skitsetegning',color:'#4a4a4a'}];
 const catById=id=>CATS.find(c=>c.id===id);
+// Fast fordeling: hver gruppe har 9 felter med samme mønster
+const GROUPS=[[1,10],[11,20],[21,30],[31,40],[41,51]];
+const PATTERN=['fag','mat','soc','fag','hum','mat','frem','fag','skit'];
+const DEFCAT={};
+GROUPS.forEach(([a,b])=>{let k=0;for(let n=a;n<=b;n++)if(!SPAETTER.includes(n))DEFCAT[n]=PATTERN[k++]});
+const PH={fag:'Skriv et fagligt spørgsmål…',mat:'Skriv en regneopgave…',soc:'Skriv et socialt spørgsmål…',hum:'Skriv et sjovt spørgsmål…',frem:'Skriv en opgave, hvor man skal fremlægge…',skit:'Skriv en opgave, hvor man skal tegne en skitse…'};
 const COLORS=['#e63946','#1d7bd8','#2a9d4b','#f2a000','#8e44ad','#222'];
 const DEFAULT_RULES='GF2 tømrer-spil: Slå på skift med en terning én gang hver. Lander du på en spætte, skal du rykke frem til næste spætte. Lander du på et felt og besvarer spørgsmålet, skal du blive stående. Besvarer du ikke spørgsmålet, skal du rykke tilbage til det felt, du kom fra. Den første, der når felt 52, har vundet.';
 
@@ -261,7 +267,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 function blank(){
-  const f={};for(let n=1;n<LAST;n++)f[n]={q:'',a:'',img:SPAETTER.includes(n)?'spaette':null,cat:null};
+  const f={};for(let n=1;n<LAST;n++)f[n]={q:'',a:'',img:SPAETTER.includes(n)?'spaette':null,cat:DEFCAT[n]||null};
   return {app:'spilbyggeren',v:1,title:'Tømrer GF2 – Modul 1',rules:DEFAULT_RULES,credits:'Spørgsmål af: ',answersOn:true,required:Object.fromEntries(CATS.map(c=>[c.id,true])),printFacit:true,fields:f,uploads:[]};
 }
 function normalize(d){
@@ -301,7 +307,7 @@ function buildBoard(){
       c.innerHTML=`<div class="head"><span class="num">${v}.</span><button class="cat none" tabindex="-1">+ kategori</button></div><div class="pic"></div><div class="q" data-ph="Skriv et spørgsmål…" spellcheck="true"></div><div class="a" data-ph="skriv svaret"></div><div class="pcs"></div>`;
       const q=c.querySelector('.q'),a=c.querySelector('.a');
       q.textContent=state.fields[v].q;a.textContent=state.fields[v].a;
-      q.addEventListener('input',()=>{state.fields[v].q=q.innerText.replace(/\n$/,'');if(!q.innerText.trim())q.textContent='';fit(c);save()});
+      q.addEventListener('input',()=>{state.fields[v].q=q.innerText.replace(/\n$/,'');if(!q.innerText.trim())q.textContent='';fit(c);save();renderCatsSoon()});
       a.addEventListener('input',()=>{state.fields[v].a=a.innerText.replace(/\n$/,'');if(!a.innerText.trim())a.textContent='';fit(c);save()});
       [q,a].forEach(plain);
       c.addEventListener('dragover',e=>{if(mode!=='build')return;e.preventDefault();c.classList.add('drop')});
@@ -364,16 +370,20 @@ $('#titleIn').addEventListener('input',e=>{state.title=e.target.value;$('#title'
 /* ---------- categories ---------- */
 function renderCat(n){
   const b=cellEl(n).querySelector('.cat'),c=catById(state.fields[n].cat);
+  cellEl(n).querySelector('.q').dataset.ph=c?PH[c.id]:'Skriv et spørgsmål…';
   if(c){b.className='cat';b.textContent=c.name;b.style.background=c.color}
   else{b.className='cat none';b.textContent='+ kategori';b.style.background=''}
 }
 function setCat(n,id){state.fields[n].cat=id||null;renderCat(n);save();renderCats()}
-function catCount(id){let k=0;for(let n=1;n<LAST;n++)if(state.fields[n].cat===id)k++;return k}
+function catTotal(id){let k=0;for(let n=1;n<LAST;n++)if(state.fields[n].cat===id)k++;return k}
+function catCount(id){let k=0;for(let n=1;n<LAST;n++)if(state.fields[n].cat===id&&state.fields[n].q.trim())k++;return k}
 function missingCats(){return CATS.filter(c=>state.required[c.id]&&!catCount(c.id))}
-let selCat=null;
+let selCat=null,rcT;
+function renderCatsSoon(){clearTimeout(rcT);rcT=setTimeout(renderCats,400)}
 function renderCats(){
-  $('#cats').innerHTML=CATS.map(c=>{const k=catCount(c.id),req=state.required[c.id];
-    return `<li class="${req?'':'off'}"><input type="checkbox" data-c="${c.id}" ${req?'checked':''} title="Skal være med i spillet"><span class="chip${selCat===c.id?' sel':''}" draggable="true" data-c="${c.id}" style="background:${c.color}">${c.name}</span><em class="${req?(k?'cok':'cmiss'):''}">${k?k+' felt'+(k>1?'er':''):(req?'mangler':'–')}</em></li>`}).join('');
+  $('#cats').innerHTML=CATS.map(c=>{const k=catCount(c.id),tot=catTotal(c.id),req=state.required[c.id];
+    const cls=req?(!k?'cmiss':(k>=tot?'cok':'')):'';
+    return `<li class="${req?'':'off'}"><input type="checkbox" data-c="${c.id}" ${req?'checked':''} title="Skal være med i spillet"><span class="chip${selCat===c.id?' sel':''}" draggable="true" data-c="${c.id}" style="background:${c.color}">${c.name}</span><em class="${cls}" title="Felter med spørgsmål af felter med kategorien">${tot?k+' af '+tot:(req?'mangler':'–')}</em></li>`}).join('');
   $('#cats').querySelectorAll('input').forEach(i=>i.onchange=()=>{state.required[i.dataset.c]=i.checked;renderCats();save()});
   $('#cats').querySelectorAll('.chip').forEach(ch=>{
     ch.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','cat:'+ch.dataset.c);e.dataTransfer.effectAllowed='copy'});
@@ -382,7 +392,7 @@ function renderCats(){
   const m=missingCats(),req=CATS.filter(c=>state.required[c.id]).length,S=$('#catsum');
   if(!req){S.className='catsum';S.textContent='';return}
   S.className='catsum '+(m.length?'miss':'ok');
-  S.innerHTML=m.length?`<b>Mangler:</b> ${m.map(c=>c.name).join(', ')}`:'✓ Alle obligatoriske kategorier er med';
+  S.innerHTML=m.length?`<b>Mangler spørgsmål i:</b> ${m.map(c=>c.name).join(', ')}`:'✓ Alle obligatoriske kategorier har spørgsmål';
 }
 function selectCat(id){selCat=id;if(id){selLib=null;renderLib();toast('Tryk nu på det felt, der skal have kategorien')}document.body.classList.toggle('placing',!!(id||selLib));renderCats()}
 function openCatMenu(n,btn){
@@ -483,10 +493,10 @@ $('#fMerge').onchange=async e=>{
     for(let n=1;n<LAST;n++){
       const inc=d.fields[n],cur=state.fields[n];
       const incImg=inc.img&&inc.img!==cur.img&&!(inc.img==='spaette'&&SPAETTER.includes(n));
-      if(!hasText(inc)&&!inc.cat&&!incImg)continue;
+      if(!hasText(inc)&&(!inc.cat||inc.cat===DEFCAT[n])&&!incImg)continue;
       if(hasText(inc)&&hasText(cur)&&!same(inc,cur)){conflicts.push(`felt ${n} (${file.name})`);continue}
       if(hasText(inc)){cur.q=inc.q;cur.a=inc.a;fieldsIn++}
-      if(inc.cat&&!cur.cat)cur.cat=inc.cat;
+      if(inc.cat&&inc.cat!==cur.cat&&(!cur.cat||cur.cat===DEFCAT[n]))cur.cat=inc.cat;
       if(incImg&&(!cur.img||cur.img==='spaette'&&!SPAETTER.includes(n)))cur.img=inc.img;
     }
     const who=d.credits.replace(/^\s*Spørgsmål af:?\s*/i,'').trim();
@@ -502,7 +512,7 @@ $('#fMerge').onchange=async e=>{
 
 $('#bPrint').onclick=async()=>{
   const m=missingCats();
-  if(m.length&&!await confirmBox('Spillet mangler felter med: '+m.map(c=>c.name).join(', ')+'.\nUdskriv alligevel?','Udskriv alligevel'))return;
+  if(m.length&&!await confirmBox('Der er endnu ingen spørgsmål i: '+m.map(c=>c.name).join(', ')+'.\nUdskriv alligevel?','Udskriv alligevel'))return;
   window.print();
 };
 function buildFacit(){
