@@ -400,9 +400,9 @@ function renderLib(){
     d.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','lib:'+im.id);e.dataTransfer.effectAllowed='copy'});
     d.addEventListener('click',e=>{if(e.target.classList.contains('del'))return;selectLib(selLib===im.id?null:im.id)});
     const del=d.querySelector('.del');
-    if(del)del.onclick=()=>{
+    if(del)del.onclick=async()=>{
       const used=Object.values(state.fields).filter(f=>f.img===im.id).length;
-      if(used&&!confirm(`Billedet bruges i ${used} felt(er). Slet det alligevel?`))return;
+      if(used&&!await confirmBox(`Billedet bruges i ${used} felt(er). Slet det alligevel?`,'Slet billedet'))return;
       state.uploads=state.uploads.filter(u=>u.id!==im.id);
       for(let n=1;n<LAST;n++)if(state.fields[n].img===im.id){state.fields[n].img=null;renderPic(n)}
       renderLib();save();
@@ -444,8 +444,8 @@ $('#optAns').checked=state.answersOn;$('#optFacit').checked=state.printFacit;
 function applyOpts(){document.body.classList.toggle('noans',!state.answersOn);$('#optFacit').closest('label').style.opacity=state.answersOn?1:.4;$('#optFacit').disabled=!state.answersOn;fitAll();stats()}
 $('#optAns').onchange=e=>{state.answersOn=e.target.checked;applyOpts();save()};
 $('#optFacit').onchange=e=>{state.printFacit=e.target.checked;save()};
-$('#bNew').onclick=()=>{
-  if(!confirm('Start et nyt, tomt spil? Det nuværende spil slettes fra browseren. Gem det som fil først, hvis du vil beholde det.'))return;
+$('#bNew').onclick=async()=>{
+  if(!await confirmBox('Start et nyt, tomt spil?\nDet nuværende spil slettes fra browseren. Gem det som fil først, hvis du vil beholde det.','Start nyt spil'))return;
   const ups=state.uploads;state=blank();state.uploads=ups;loadState();
 };
 function slug(s){return (s||'spil').toLowerCase().replace(/[æ]/g,'ae').replace(/[ø]/g,'oe').replace(/[å]/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'spil'}
@@ -459,12 +459,12 @@ $('#bSave').onclick=()=>{
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(d.app!=='spilbyggeren')throw 0;state=normalize(d);loadState();resetGame();toast('Spillet er åbnet')}catch(err){alert('Filen kunne ikke åbnes. Er det en spil-fil fra Spilbyggeren?')}};
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(d.app!=='spilbyggeren')throw 0;state=normalize(d);loadState();resetGame();toast('Spillet er åbnet')}catch(err){confirmBox('Filen kunne ikke åbnes. Er det en spil-fil fra Spilbyggeren?','OK',null)}};
   r.readAsText(f);e.target.value='';
 };
-$('#bPrint').onclick=()=>{
+$('#bPrint').onclick=async()=>{
   const m=missingCats();
-  if(m.length&&!confirm('Spillet mangler felter med: '+m.map(c=>c.name).join(', ')+'.\n\nUdskriv alligevel?'))return;
+  if(m.length&&!await confirmBox('Spillet mangler felter med: '+m.map(c=>c.name).join(', ')+'.\nUdskriv alligevel?','Udskriv alligevel'))return;
   window.print();
 };
 function buildFacit(){
@@ -513,7 +513,10 @@ $('#bStart').onclick=()=>{
   if(!Object.values(state.fields).some(f=>f.q.trim()))toast('Der er endnu ingen spørgsmål på pladen');
 };
 function resetGame(){game=null;busy=false;$('#setup').hidden=false;$('#game').hidden=true;renderPieces()}
-$('#bReset').onclick=()=>{if(!game||game.over||confirm('Afslut spillet og start forfra?'))resetGame()};
+$('#bReset').onclick=async()=>{
+  if(game&&!game.over&&!await confirmBox('Afslut spillet og start forfra?\nBrikkerne og turen nulstilles. Spørgsmålene på pladen bliver.','Afslut spillet'))return;
+  resetGame();
+};
 function renderPieces(){
   document.querySelectorAll('.pcs').forEach(p=>p.innerHTML='');
   document.querySelectorAll('.cell.hl').forEach(c=>c.classList.remove('hl'));
@@ -535,29 +538,37 @@ const FACES={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function face(v){[...$('#die').children].forEach((d,i)=>d.classList.toggle('on',FACES[v].includes(i)))}
 function d6(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%6+1}
 async function rollDie(){const d=$('#die');d.classList.add('roll');for(let i=0;i<9;i++){face(d6());await sleep(70)}const v=d6();face(v);d.classList.remove('roll');return v}
-async function walk(p,to,ms=170){while(p.pos!==to){p.pos+=p.pos<to?1:-1;renderPieces();updateGameUI();await sleep(ms)}}
+async function walk(p,to,ms=170){while(p.pos!==to&&game&&game.players.includes(p)){p.pos+=p.pos<to?1:-1;renderPieces();updateGameUI();await sleep(ms)}}
 function nextSpaette(n){for(let k=n+1;k<LAST;k++)if(isSpaette(k))return k;return null}
 $('#bRoll').onclick=async()=>{
   if(busy||!game||game.over)return;busy=true;updateGameUI();
-  const p=game.players[game.turn],from=p.pos,v=await rollDie();
+  const g=game,alive=()=>game===g;
+  const p=game.players[game.turn],from=p.pos,v=await rollDie();if(!alive())return;
   log(`<b>${esc(p.name)}</b> slog ${v}`);
-  await walk(p,Math.min(from+v,LAST));
+  await walk(p,Math.min(from+v,LAST));if(!alive())return;
   if(p.pos>=LAST){return win(p)}
   if(isSpaette(p.pos)){
     const nx=nextSpaette(p.pos);
-    if(nx){toast('Spætte! Ryk frem til felt '+nx);log(`Spætte → felt ${nx}`);await sleep(650);await walk(p,nx,110)}
+    if(nx){toast('Spætte! Ryk frem til felt '+nx);log(`Spætte → felt ${nx}`);await sleep(650);if(!alive())return;await walk(p,nx,110);if(!alive())return}
     else{toast('Spætte! Men der er ingen spætte længere fremme')}
   }
   const f=state.fields[p.pos];
   if(f&&f.q.trim()){
-    const ok=await ask(p,from);
+    const ok=await ask(p,from);if(!alive())return;
     if(ok)log(`${esc(p.name)} svarede rigtigt på felt ${p.pos}`);
-    else{log(`${esc(p.name)} svarede forkert – tilbage til ${from===0?'start':'felt '+from}`);await walk(p,from,90)}
+    else{log(`${esc(p.name)} svarede forkert – tilbage til ${from===0?'start':'felt '+from}`);await walk(p,from,90);if(!alive())return}
   }
   game.turn=(game.turn+1)%game.players.length;busy=false;renderPieces();updateGameUI();
 };
 function modal(html){$('#mbox').innerHTML=html;$('#modal').classList.add('show')}
 function closeModal(){$('#modal').classList.remove('show')}
+function confirmBox(msg,ok='OK',cancel='Annullér'){
+  return new Promise(res=>{
+    modal(`<div class="mq" style="font-size:20px">${esc(msg).replace(/\n/g,'<br>')}</div><div class="mbtns"><button class="${cancel?'no':'ok'}" id="cY">${esc(ok)}</button>${cancel?`<button class="neutral" id="cN">${esc(cancel)}</button>`:''}</div>`);
+    $('#cY').onclick=()=>{closeModal();res(true)};
+    if(cancel)$('#cN').onclick=()=>{closeModal();res(false)};
+  });
+}
 function ask(p,from){
   const n=p.pos,f=state.fields[n],im=f.img&&imgById(f.img),hasA=state.answersOn&&f.a.trim();
   const ct=catById(f.cat);
