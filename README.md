@@ -28,6 +28,7 @@ Siden er ren HTML og CSS med lidt JavaScript og kører direkte på GitHub Pages:
 | Styr tiden ved elevoplæg (Taletimer GF2 Tømrer) | Færdig efter samme princip |
 | Lav en faglig podcast | Færdig: to episoder med afspiller (MP3 i `assets/podcast/`, ingen login) og vejledning i Gemini Notebook med fokus-prompt |
 | AI i undervisningen | Færdig: vejledning + interaktivt modul om AI’s historie i `vejledning/ai-i-undervisningen/ai-historie/` (30 min + 15 min fordybelse, quiz, exitopgave, kildeliste med dato for faktatjek) |
+| Lad eleverne bygge et brætspil (Spilbyggeren GF2 Tømrer) | App i `spilbyggeren/`: eleverne skriver spørgsmål på en A3-spilleplade, kategorier, spættefelter, print og digitalt spil. Ingen vejledningsside endnu |
 | Brug grafisk facilitering, Lav en undervisningsvideo | På vej |
 
 Knappen **Byg din egen app med AI** på appsiderne linker til `vejledning/byg-din-egen-webapp/?fra=<app>`. Så viser vibecoding-siden et kort eksempel fra den app, man kom fra. Eksemplerne står i `<script id="fra-data">` nederst i den side.
